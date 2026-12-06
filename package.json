@@ -1,0 +1,31 @@
+{
+  "name": "jade-dev-tools",
+  "version": "0.1.0",
+  "private": true,
+  "description": "macOS-styled Desktop Developer Tools powered by JadeView v3 (Window Detective / WinSpy++)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "chinesehours": "^1.1.22",
+    "jsqr": "^1.4.0",
+    "lucide-react": "^0.511.0",
+    "motion": "^14.14.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}
