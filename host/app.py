@@ -39,6 +39,8 @@ def resolve_root() -> Path:
 
 
 ROOT = resolve_root()
+# 单文件发行版把 runtime / web/dist 解压到临时目录，资源要从 _MEIPASS 取
+BUNDLE_ROOT = Path(getattr(sys, "_MEIPASS", ROOT))
 
 # set_window_backdrop 支持的材质（Windows 11 特性）
 MATERIALS = ("default", "mica", "acrylic")
@@ -498,7 +500,7 @@ class JadeDevToolsApp:
     def _apply_window_icon(self, window_id: int) -> None:
         if os.name != "nt" or not window_id:
             return
-        icon_path = ROOT / "app-icon.ico"
+        icon_path = BUNDLE_ROOT / "app-icon.ico"
         if not icon_path.is_file():
             return
         hwnd = self._resolve_window_hwnd(window_id)
@@ -1007,7 +1009,7 @@ class JadeDevToolsApp:
 def find_dll(cli_dll: Path | None) -> Path:
     candidates = [
         cli_dll,
-        ROOT / "runtime" / "JadeView.dll",
+        BUNDLE_ROOT / "runtime" / "JadeView.dll",
         Path(r"D:\nodejsApp\jadeview-next-playground\dist\runtime\JadeView.dll"),
     ]
     for path in candidates:
@@ -1020,7 +1022,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=APP_TITLE)
     parser.add_argument("--dll", type=Path, help="Path to JadeView.dll")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--frontend", type=Path, default=ROOT / "web" / "dist")
+    group.add_argument("--frontend", type=Path, default=BUNDLE_ROOT / "web" / "dist")
     group.add_argument("--dev", nargs="?", const="", metavar="URL")
     parser.add_argument("--data", type=Path)
     args = parser.parse_args()

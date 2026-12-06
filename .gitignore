@@ -1,6 +1,9 @@
 node_modules/
 web/dist/
 .data/
+build/
+dist/
+*.spec
 runtime/webview2-157/
 __pycache__/
 *.pyc
