@@ -73,6 +73,7 @@ WM_CLOSE = 0x0010
 WM_TIMER = 0x0113
 
 WM_APP = 0x8000
+WM_HOTKEY = 0x0312
 
 WS_EX_TOPMOST = 0x00000008
 WS_EX_TOOLWINDOW = 0x00000080
@@ -109,6 +110,10 @@ PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 VK_LBUTTON = 0x01
 VK_RBUTTON = 0x02
 VK_ESCAPE = 0x1B
+
+# 拾取会话期间注册的全局取消热键：Esc 由系统事件送达，不依赖 16ms 轮询
+HOTKEY_CANCEL = 1
+MOD_NOREPEAT = 0x4000
 
 TIMER_POLL = 1
 POLL_INTERVAL_MS = 16
@@ -220,6 +225,8 @@ _get_window_thread_pid = _bind(user32, "GetWindowThreadProcessId", [HWND, C.POIN
 _get_cursor_pos = _bind(user32, "GetCursorPos", [C.POINTER(POINT)], W.BOOL)
 _screen_to_client = _bind(user32, "ScreenToClient", [HWND, C.POINTER(POINT)], W.BOOL)
 _get_async_key_state = _bind(user32, "GetAsyncKeyState", [C.c_int], C.c_short)
+_register_hotkey = _bind(user32, "RegisterHotKey", [HWND, C.c_int, W.UINT, W.UINT], W.BOOL)
+_unregister_hotkey = _bind(user32, "UnregisterHotKey", [HWND, C.c_int], W.BOOL)
 _set_window_pos = _bind(user32, "SetWindowPos", [HWND, HWND, C.c_int, C.c_int, C.c_int, C.c_int, W.UINT], W.BOOL)
 _show_window = _bind(user32, "ShowWindow", [HWND, C.c_int], W.BOOL)
 _set_window_text_w = _bind(user32, "SetWindowTextW", [HWND, W.LPCWSTR], W.BOOL)
@@ -727,6 +734,7 @@ class _PickerHost:
         self._button_down = False
         self._drag_armed = False
         self._timer_id = 0
+        self._hotkey_active = False
 
         self._thread = threading.Thread(target=self._run, name="win32-picker", daemon=True)
         self._thread.start()
@@ -818,6 +826,8 @@ class _PickerHost:
             _post_quit_message(0)
         elif message == WM_SPY_FLASH:
             self._start_flash(int(msg.wParam))
+        elif message == WM_HOTKEY and int(msg.wParam) == HOTKEY_CANCEL:
+            self._finish("escape")
         elif message == WM_TIMER and int(msg.wParam) == self._timer_id:
             self._tick()
 
@@ -856,6 +866,7 @@ class _PickerHost:
         # 输入与光标都由覆盖窗接管：这里只需要一个计时器跑鼠标状态轮询
         # 线程计时器的 ID 由系统分配（不一定是传入的 1），后面必须用返回值比对/销毁
         self._ensure_timer()
+        self._register_escape_hotkey()
         self._active = True
         with self._lock:
             self._state_active = True
@@ -931,6 +942,21 @@ class _PickerHost:
         if self._timer_id:
             _kill_timer(None, self._timer_id)
             self._timer_id = 0
+
+    def _register_escape_hotkey(self) -> None:
+        """注册全局 Esc 取消热键；失败则退回计时器轮询。"""
+        if self._hotkey_active:
+            return
+        if _register_hotkey(None, HOTKEY_CANCEL, MOD_NOREPEAT, VK_ESCAPE):
+            self._hotkey_active = True
+            self._log("esc hotkey registered")
+        else:
+            self._log(f"esc hotkey unavailable (err={C.get_last_error()})，退回轮询")
+
+    def _unregister_escape_hotkey(self) -> None:
+        if self._hotkey_active:
+            _unregister_hotkey(None, HOTKEY_CANCEL)
+            self._hotkey_active = False
 
     # ---- 高亮闪烁：只推一次，动画在前端跑 -------------------------------- #
     def _start_flash(self, hwnd: int) -> None:
@@ -1020,6 +1046,7 @@ class _PickerHost:
 
         if not self._flash_until:
             self._release_timer()
+        self._unregister_escape_hotkey()
         self._hide_cursor()
         if self._overlay_push:
             try:
@@ -1054,6 +1081,7 @@ class _PickerHost:
         self._flash_until = 0.0
         self._flash_rect = None
         self._release_timer()
+        self._unregister_escape_hotkey()
         self._hide_cursor()
         if self._overlay_push:
             try:

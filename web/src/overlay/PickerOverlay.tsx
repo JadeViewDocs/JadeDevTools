@@ -1,7 +1,7 @@
 import { motion, useMotionValue, useSpring, type MotionValue } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
-import { subscribeHost } from "../lib/bridge";
+import { subscribeHost, hasJadeBridge, hostApi } from "../lib/bridge";
 
 /** 把 motion value 直接拨到目标值（不播动画），旧版本没有 jump 就退化成 set */
 function jump(value: MotionValue<number>, target: number) {
@@ -105,6 +105,25 @@ export function PickerOverlay() {
       offCursor();
     };
   }, [pointerX, pointerY, rawX, rawY]);
+
+  // 覆盖窗盖在最上层：Esc / 右键在这里直接取消，不依赖宿主轮询是否踩中时机
+  useEffect(() => {
+    if (!hasJadeBridge()) return;
+    const cancel = () => void hostApi.stopPicker().catch(() => {});
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") cancel();
+    };
+    const onContextMenu = (event: MouseEvent) => {
+      event.preventDefault();
+      cancel();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("contextmenu", onContextMenu);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("contextmenu", onContextMenu);
+    };
+  }, []);
 
   const isFlash = frame?.mode === "flash";
   const blink = frame ? Math.max(0.24, frame.flashMs / 1000 / 3) : 0.32;

@@ -871,6 +871,9 @@ class JadeDevToolsApp:
         if action == "spy.stop_picker":
             self.spy.stop_picker()
             self._restore_self()
+            # 会话可能已经自行结束（取消事件丢失时前端会卡在「点选中」），
+            # 这里无条件回一次状态，保证任何取消操作都能让页面恢复
+            self._push("spy-picker-state", {"active": False, "reason": "stopped"})
             return True
         if action == "spy.action":
             return self.spy.perform_action(

@@ -263,6 +263,24 @@ export function WindowSpyPage() {
     return () => window.removeEventListener("focus", sync);
   }, []);
 
+  // 兜底轮询：取消事件在窗口恢复时可能丢失，不能让页面永远停在「点选中」
+  useEffect(() => {
+    if (!pickMode || !hasJadeBridge()) return;
+    const timer = window.setInterval(() => {
+      void hostApi
+        .getPickerState()
+        .then((state) => {
+          if (!state.active) {
+            pickBusy.current = false;
+            setPickMode(null);
+            setHoverInfo(null);
+          }
+        })
+        .catch(() => {});
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [pickMode]);
+
   // 探测与视图选项原生菜单结果
   useEffect(() => {
     if (!hasJadeBridge()) return;
